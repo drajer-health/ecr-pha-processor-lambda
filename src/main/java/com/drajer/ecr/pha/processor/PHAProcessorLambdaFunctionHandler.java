@@ -396,7 +396,7 @@ public class PHAProcessorLambdaFunctionHandler implements RequestHandler<Map<Str
 
 			if (httpPostUrl == null) {
 				context.getLogger().log("VALIDATION_URL Environment variable not configured. Skip Validation.");
-				outputStr.append("VALIDATION_URL Environment variable not configured. Skip Validation.");
+				outputStr.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?> <error>VALIDATION_URL Environment variable not configured. Skip Validation.</error>");
 			}else{	
 				// Add content type as application / json
 				HttpPost postRequest = new HttpPost(httpPostUrl);

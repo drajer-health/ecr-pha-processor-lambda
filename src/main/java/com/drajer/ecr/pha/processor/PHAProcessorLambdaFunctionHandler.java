@@ -384,16 +384,20 @@ public class PHAProcessorLambdaFunctionHandler implements RequestHandler<Map<Str
 		// URL where the request will be forwarded
 		String httpPostUrl = System.getenv("VALIDATION_URL");
 
-		if (httpPostUrl == null) {
-			context.getLogger().log("VALIDATION_URL Environment variable not configured. Skip Validation.");
-		}else{
-			context.getLogger().log("VALIDATION_URL :" + httpPostUrl);
+		context.getLogger().log("VALIDATION_URL :" + httpPostUrl);
 
-			int timeout = 300;
-			RequestConfig config = RequestConfig.custom().setConnectTimeout(timeout * 1000)
-					.setConnectionRequestTimeout(timeout * 1000).setSocketTimeout(timeout * 1000).build();
-			CloseableHttpClient httpClient = HttpClientBuilder.create().setDefaultRequestConfig(config).build();
-			try {
+		int timeout = 15;
+		RequestConfig config = RequestConfig.custom().setConnectTimeout(timeout * 1000)
+				.setConnectionRequestTimeout(timeout * 1000).setSocketTimeout(timeout * 1000).build();
+		CloseableHttpClient httpClient = HttpClientBuilder.create().setDefaultRequestConfig(config).build();
+		try {
+
+			StringBuilder outputStr = new StringBuilder();
+
+			if (httpPostUrl == null) {
+				context.getLogger().log("VALIDATION_URL Environment variable not configured. Skip Validation.");
+				outputStr.append("VALIDATION_URL Environment variable not configured. Skip Validation.");
+			}else{	
 				// Add content type as application / json
 				HttpPost postRequest = new HttpPost(httpPostUrl);
 				postRequest.addHeader("accept", "application/xml");
@@ -427,8 +431,6 @@ public class PHAProcessorLambdaFunctionHandler implements RequestHandler<Map<Str
 					response = createDummyHttpResponse(200, oprOutComeStr(response.getStatusLine().getStatusCode(),response.toString(),theKeyPrefix)); //"{\"message\": \"Success\"}"
 					//throw new RuntimeException("Failed : HTTP error code : " + response.getStatusLine().getStatusCode());
 				}
-				StringBuilder outputStr = new StringBuilder();
-
 				if (response != null) {
 					BufferedReader br = new BufferedReader(new InputStreamReader((response.getEntity().getContent())));
 					String output;
@@ -439,26 +441,25 @@ public class PHAProcessorLambdaFunctionHandler implements RequestHandler<Map<Str
 					}
 					br.close();
 				}
-				context.getLogger().log("Validation Output : " + outputStr.toString());
-				context.getLogger().log("Validation result write to bucker : " + theBucketName);
-				context.getLogger().log("Validation result write file name : " + theKeyPrefix);
-				this.writeFhirFile(outputStr.toString(), theBucketName, theKeyPrefix, context);
-			} catch (ClientProtocolException e) {
-				context.getLogger().log("Failed with ClientProtocolException " + e.getMessage());
-				throw new RuntimeException("Failed with ClientProtocolException: " + e.getMessage());
+			}
+			context.getLogger().log("Validation Output : " + outputStr.toString());
+			context.getLogger().log("Validation result write to bucker : " + theBucketName);
+			context.getLogger().log("Validation result write file name : " + theKeyPrefix);
+			this.writeFhirFile(outputStr.toString(), theBucketName, theKeyPrefix, context);
+		} catch (ClientProtocolException e) {
+			context.getLogger().log("Failed with ClientProtocolException " + e.getMessage());
+			throw new RuntimeException("Failed with ClientProtocolException: " + e.getMessage());
+		} catch (IOException e) {
+			context.getLogger().log("Failed with IOException " + e.getMessage());
+			throw new RuntimeException("Failed with IOException: " + e.getMessage());
+		} finally {
+			context.getLogger().log("Closing HTTP Connection to " + httpPostUrl);
+			try {
+				httpClient.close();
 			} catch (IOException e) {
-				context.getLogger().log("Failed with IOException " + e.getMessage());
-				throw new RuntimeException("Failed with IOException: " + e.getMessage());
-			} finally {
-				context.getLogger().log("Closing HTTP Connection to " + httpPostUrl);
-				try {
-					httpClient.close();
-				} catch (IOException e) {
-					context.getLogger().log("Failed with close connection " + e.getMessage());
-				}
-			}			
+				context.getLogger().log("Failed with close connection " + e.getMessage());
+			}
 		}
-
 	}
 
 	public static Bundle getBundle(Bundle eicrBundle, Bundle rrBundle, Context context) {
